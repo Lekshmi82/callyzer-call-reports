@@ -50,6 +50,10 @@ export interface Employee {
   lastSyncReqAt: string | null;
   lastCallAt: string | null;
   isAppUninstalled: boolean | null;
+  appVersion?: string | null;
+  batteryPercentage?: number | null;
+  deviceModel?: string | null;
+  androidVersion?: string | null;
 }
 
 export type CallyzerErrorKind = "auth" | "forbidden" | "validation" | "rate_limited" | "server" | "network" | "bad_response";
@@ -175,6 +179,7 @@ export class CallyzerClient {
       const rows = extractArray(json, ["employees"]);
       for (const r of rows) {
         const dev = (r.device_preference ?? {}) as Record<string, unknown>;
+        const det = (r.device_details ?? {}) as Record<string, unknown>;
         out.push({
           empName: s(r.emp_name).trim(),
           empCode: r.emp_code == null ? null : s(r.emp_code),
@@ -183,6 +188,10 @@ export class CallyzerClient {
           lastSyncReqAt: r.last_sync_req_at == null ? null : s(r.last_sync_req_at),
           lastCallAt: r.last_call_at == null ? null : s(r.last_call_at),
           isAppUninstalled: typeof dev.is_app_uninstalled === "boolean" ? dev.is_app_uninstalled : null,
+          appVersion: r.app_version == null ? null : s(r.app_version),
+          batteryPercentage: dev.battery_percentage == null ? null : n(dev.battery_percentage),
+          deviceModel: det.device_model == null ? null : s(det.device_model),
+          androidVersion: det.android_version == null ? null : s(det.android_version),
         });
       }
       const total = n(json.total_records ?? (json.result as Record<string, unknown> | undefined)?.total_records);

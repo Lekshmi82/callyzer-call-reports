@@ -43,6 +43,7 @@ npm ci
 npm start                           # the always-on service + status page (http://localhost:3000)
 npm run report                      # build today's image into ./out — sends nothing
 npm run report -- --sample          # fake data, watermarked, no Callyzer needed
+npm run sync-status -- "Varsha"     # a rep's Callyzer phone sync details + what to fix (reads only)
 npm test                            # unit + end-to-end tests (mock Callyzer)
 ```
 

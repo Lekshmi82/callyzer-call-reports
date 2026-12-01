@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "mock:callyzer": "tsx dev/mock-callyzer.ts",
     "report": "tsx --env-file-if-exists=.env src/run-report.ts",
-    "start": "tsx --env-file-if-exists=.env src/service.ts"
+    "start": "tsx --env-file-if-exists=.env src/service.ts",
+    "sync-status": "tsx --env-file-if-exists=.env src/sync-status.ts"
   },
   "dependencies": {
     "luxon": "^3.7.2",
