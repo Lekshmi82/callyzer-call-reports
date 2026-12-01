@@ -19,6 +19,7 @@ export class WhatsAppGroupSender {
   lastError: string | null = null;
   private client: InstanceType<typeof Client> | null = null;
   private restarting = false;
+  private stopped = false;
 
   constructor(
     private readonly dataDir: string,
@@ -43,7 +44,17 @@ export class WhatsAppGroupSender {
         headless: !this.showBrowser,
         protocolTimeout: 300_000,
         executablePath: this.executablePath,
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-first-run"],
+        args: [
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-gpu",
+          "--no-first-run",
+          // Keep WhatsApp Web at full speed when its window is minimised or covered.
+          "--disable-background-timer-throttling",
+          "--disable-backgrounding-occluded-windows",
+          "--disable-renderer-backgrounding",
+        ],
       },
     });
     this.client = client;
@@ -77,6 +88,16 @@ export class WhatsAppGroupSender {
 
     try {
       await client.initialize();
+      // The control connection to WhatsApp's Chromium can drop (e.g. after the PC sleeps) while
+      // the window stays open. whatsapp-web.js doesn't notice, so watch for it and reconnect.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (client as any).pupBrowser?.once("disconnected", () => {
+        if (this.client !== client || this.stopped || this.restarting) return;
+        this.state = "disconnected";
+        this.lastError = "Lost the connection to WhatsApp's browser";
+        this.log.warn("WhatsApp browser connection lost; restarting session in 10s");
+        void this.restart(10_000);
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.state = "disconnected";
@@ -127,9 +148,21 @@ export class WhatsAppGroupSender {
     return chats.filter((c) => c.isGroup).map((c) => c.name).sort((a, b) => a.localeCompare(b));
   }
 
+  /** True when WhatsApp is logged in and its browser can still be controlled. */
+  get browserConnected(): boolean {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const browser = (this.client as any)?.pupBrowser;
+    return Boolean(browser?.isConnected?.());
+  }
+
   /** Posts the PNG with a caption into the group with this exact name (case-insensitive). */
   async sendToGroup(groupName: string, png: Buffer, caption: string, filename: string): Promise<void> {
     if (this.state !== "ready" || !this.client) throw new Error(`WhatsApp is not connected (state: ${this.state})`);
+    if (!this.browserConnected) {
+      this.state = "disconnected";
+      void this.restart(0);
+      throw new Error("Lost the connection to WhatsApp's browser; reconnecting (the send is retried automatically)");
+    }
     if (!groupName.trim()) throw new Error("Group name is not configured");
     const chats = await this.client.getChats();
     const wanted = groupName.trim().toLowerCase();
@@ -139,7 +172,22 @@ export class WhatsAppGroupSender {
     await this.client.sendMessage(group.id._serialized, media, { caption });
   }
 
+  /**
+   * Called when a send fails. If WhatsApp Web itself is stuck (page reloaded, frozen, detached),
+   * retrying on the same page fails forever, so reopen the session; the next retry then works.
+   */
+  recoverFromSendError(err: unknown): void {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/timed out|Execution context was destroyed|detached Frame|Target closed|Session closed|Protocol error|Connection closed/i.test(msg)) return;
+    if (this.restarting || this.state !== "ready") return;
+    this.log.warn({ err: msg }, "WhatsApp Web looks stuck; restarting the session");
+    this.state = "disconnected";
+    this.lastError = `WhatsApp Web was stuck: ${msg.slice(0, 120)}`;
+    void this.restart(0);
+  }
+
   async stop(): Promise<void> {
+    this.stopped = true;
     await this.closeBrowser();
   }
 }
