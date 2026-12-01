@@ -35,7 +35,7 @@ const groupFor = (to: "test" | "live") => (to === "live" ? cfg.WHATSAPP_LIVE_GRO
 async function withRenderer<T>(fn: (r: PngRenderer) => Promise<T>): Promise<T> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pup = (wa as any).client?.pupBrowser;
-  if (wa.state === "ready" && pup) return fn(new PuppeteerPageRenderer(() => pup));
+  if (wa.state === "ready" && pup && wa.browserConnected) return fn(new PuppeteerPageRenderer(() => pup));
   const r = new ReportRenderer(log, chromePath);
   try {
     return await fn(r);
@@ -69,6 +69,7 @@ async function sendReport(kind: "scheduled" | "manual", key: string, to: "test" 
     log.info({ kind, key, to }, "report sent");
   } catch (e) {
     const msg = (e as Error).message;
+    wa.recoverFromSendError(e);
     state.addHistory({ kind, key, group: to, status: kind === "scheduled" ? "retrying" : "failed", detail: msg.slice(0, 300) });
     log.error({ kind, key, to, err: msg }, "report failed");
     throw e;
@@ -234,6 +235,16 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(cfg.PORT, () => log.info({ port: cfg.PORT }, "status page listening"));
+// whatsapp-web.js sometimes rejects internal promises nobody awaits (e.g. "auth timeout" while
+// WhatsApp Web is reloading). Node would kill the whole service for that; log it and carry on,
+// since the WhatsApp wrapper restarts its own session.
+process.on("unhandledRejection", (reason) => {
+  log.error({ err: reason instanceof Error ? reason.message : String(reason) }, "unhandled rejection (ignored, service keeps running)");
+});
+process.on("uncaughtException", (err) => {
+  log.error({ err: err.message }, "uncaught exception (ignored, service keeps running)");
+});
+
 void wa.start();
 const timer = setInterval(() => void tick().catch((e) => log.error({ err: String(e) }, "tick failed")), 30_000);
 

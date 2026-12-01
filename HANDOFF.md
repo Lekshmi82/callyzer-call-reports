@@ -38,6 +38,8 @@ npm start                   # status page: http://localhost:3000  (user: admin /
 
 First start: a QR appears on the status page (or in the visible browser if `WHATSAPP_SHOW_BROWSER=true`). Scan it from the sending phone: WhatsApp → Linked devices → Link a device. The login is saved in `data/wwebjs/` so later restarts don't need a scan.
 
+On the office PC the bot is started by **`start-bot.cmd`** (a shortcut in the Windows Startup folder runs it at login; it restarts the bot if it stops and won't start a second copy).
+
 Other commands:
 
 ```bash
@@ -47,6 +49,7 @@ npm run report -- --at 14:00
 npm test                    # 20 tests: metrics, Callyzer client vs mock, end-to-end, schedule
 npm run typecheck
 npm run mock:callyzer       # mock Callyzer API on :4010 (token: mock-callyzer-token)
+npm run sync-status -- "Name"   # a rep's Callyzer phone sync details (last sync, app installed, battery) + what to fix
 ```
 
 ## Configuration (`.env`, never committed)

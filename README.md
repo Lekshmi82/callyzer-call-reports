@@ -21,7 +21,7 @@ An always-on service (`npm start`) keeps a WhatsApp Web login (whatsapp-web.js) 
    npx playwright install chromium
    ```
 3. Copy `.env.example` to `.env` and fill in `CALLYZER_API_TOKEN`, `ADMIN_PASSWORD`, `WHATSAPP_TEST_GROUP`, `WHATSAPP_LIVE_GROUP`, `HASH_SALT`.
-4. `npm start`, then open **http://localhost:3000** (user `admin`, your `ADMIN_PASSWORD`) and scan the QR code.
+4. `npm start` (on Windows: double-click `start-bot.cmd`, which also restarts the bot if it stops; put a shortcut to it in the Startup folder, `Win+R` → `shell:startup`, to start it at login), then open **http://localhost:3000** (user `admin`, your `ADMIN_PASSWORD`) and scan the QR code.
 
 The PC should be on and awake at the report times. If it was off, one up-to-date report is sent when it comes back (before the next slot, or midnight after 8 PM). Moving to a cloud host later only needs the same `.env` values and one new QR scan.
 
