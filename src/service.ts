@@ -46,6 +46,7 @@ async function withRenderer<T>(fn: (r: PngRenderer) => Promise<T>): Promise<T> {
 
 let busy = false;
 const lastAttempt = new Map<string, number>();
+const waitingNoted = new Set<string>();
 
 async function sendReport(kind: "scheduled" | "manual", key: string, to: "test" | "live", supersedes: string[] = []): Promise<void> {
   // Every report covers 00:00 IST up to the moment it is built, and says "as of" that time.
@@ -83,6 +84,15 @@ async function tick(): Promise<void> {
   if (!s.scheduleEnabled || busy) return;
   const slot = dueSlot(new Date(), cfg.REPORT_SLOTS, cfg.REPORT_DAYS);
   if (!slot || state.isSent(slot.key)) return;
+  // While WhatsApp is reconnecting (e.g. the PC just woke up), wait instead of failing; the report
+  // goes out on the first check after WhatsApp is ready (within 30 s).
+  if (wa.state !== "ready") {
+    if (!waitingNoted.has(slot.key)) {
+      waitingNoted.add(slot.key);
+      state.addHistory({ kind: "scheduled", key: slot.key, group: s.sendTo, status: "retrying", detail: `Waiting for WhatsApp to connect (${wa.state}); will send as soon as it is ready` });
+    }
+    return;
+  }
   if (Date.now() - (lastAttempt.get(slot.key) ?? 0) < 3 * 60_000) return; // on failure, retry every 3 min until the next slot
   lastAttempt.set(slot.key, Date.now());
   await sendReport("scheduled", slot.key, s.sendTo, slot.earlierKeys).catch(() => undefined);
